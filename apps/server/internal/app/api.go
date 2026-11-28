@@ -152,6 +152,7 @@ func (a *App) newAPI() (*http.ServeMux, huma.API) {
 	huma.Get(api, apiV1+"/jobs/{id}", a.apiJob, op("getJob", "Get a job", "jobs"))
 	huma.Get(api, apiV1+"/jobs/{id}/events", a.apiJobEvents, op("listJobEvents", "List a job's progress log", "jobs"))
 	a.registerJobStream(api)
+	huma.Get(api, apiV1+"/costs", a.apiCosts, op("getCosts", "Summarize Apify and OpenRouter charges by day and collection", "costs"))
 	huma.Get(api, apiV1+"/places", a.apiPlaces, op("listPlaces", "List saved places of interest", "places"))
 	huma.Register(api, huma.Operation{
 		OperationID:   "addPlace",
@@ -711,19 +712,20 @@ func (a *App) apiProfile(ctx context.Context, in *profileInput) (*struct{ Body A
 }
 
 type APIJob struct {
-	ID           int64       `json:"id"`
-	Kind         string      `json:"kind"`
-	Trigger      string      `json:"trigger"`
-	CollectionID string      `json:"collection_id,omitempty"`
-	ProfileID    string      `json:"profile_id,omitempty"`
-	Status       jobs.Status `json:"status" enum:"queued,running,succeeded,degraded,failed,cancelled"`
-	CreatedAt    time.Time   `json:"created_at"`
-	StartedAt    *time.Time  `json:"started_at,omitempty"`
-	FinishedAt   *time.Time  `json:"finished_at,omitempty"`
-	Error        string      `json:"error,omitempty"`
-	CostUSD      float64     `json:"cost_usd"`
-	Params       any         `json:"params,omitempty"`
-	Result       any         `json:"result,omitempty"`
+	ID           int64         `json:"id"`
+	Kind         string        `json:"kind"`
+	Trigger      string        `json:"trigger"`
+	CollectionID string        `json:"collection_id,omitempty"`
+	ProfileID    string        `json:"profile_id,omitempty"`
+	Status       jobs.Status   `json:"status" enum:"queued,running,succeeded,degraded,failed,cancelled"`
+	CreatedAt    time.Time     `json:"created_at"`
+	StartedAt    *time.Time    `json:"started_at,omitempty"`
+	FinishedAt   *time.Time    `json:"finished_at,omitempty"`
+	Error        string        `json:"error,omitempty"`
+	CostUSD      float64       `json:"cost_usd" doc:"Everything charged while the job ran: Apify actor runs and OpenRouter model calls"`
+	Costs        []APICostItem `json:"costs,omitempty" doc:"What the job was charged for, most expensive first; only when getting one job"`
+	Params       any           `json:"params,omitempty"`
+	Result       any           `json:"result,omitempty"`
 }
 
 func apiJob(j jobs.Job) APIJob {
@@ -797,7 +799,15 @@ func (a *App) apiJob(ctx context.Context, in *jobInput) (*struct{ Body APIJob },
 	if err != nil {
 		return nil, a.apiError(ctx, err)
 	}
-	return &struct{ Body APIJob }{apiJob(j)}, nil
+	charges, err := a.jobs.Charges(ctx, in.ID)
+	if err != nil {
+		return nil, a.apiError(ctx, err)
+	}
+	out := apiJob(j)
+	for _, c := range charges {
+		out.Costs = append(out.Costs, APICostItem{Provider: c.Provider, Item: c.Item, Charges: c.Charges, CostUSD: c.CostUSD})
+	}
+	return &struct{ Body APIJob }{out}, nil
 }
 
 type APIJobEvent struct {

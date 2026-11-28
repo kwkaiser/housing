@@ -2,7 +2,7 @@
 	import Back from '#lib/components/Back.svelte';
 	import type { Job, JobEvent } from '#lib/api/client.ts';
 	import Status from '#lib/components/Status.svelte';
-	import { cost, dateTime, elapsed, kindLabel, label, time, type Tone } from '#lib/format.ts';
+	import { cost, dateTime, elapsed, kindLabel, label, providerLabel, time, type Tone } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -76,7 +76,13 @@
 	{#if job.profile_id}<dt>Profile</dt><dd><a href="/profiles/{encodeURIComponent(job.profile_id)}">{job.profile_id}</a></dd>{/if}
 	<dt>Created</dt><dd>{dateTime(job.created_at)}</dd>
 	<dt>Duration</dt><dd>{duration}</dd>
-	<dt>Cost</dt><dd>{cost(job.cost_usd)}</dd>
+	<dt>Cost</dt>
+	<dd>
+		{cost(job.cost_usd)}
+		{#each job.costs ?? [] as c (c.provider + c.item)}
+			<span class="charge muted">{providerLabel(c.provider)}{c.item ? ` · ${c.item}` : ''} · {c.charges}× · {cost(c.cost_usd)}</span>
+		{/each}
+	</dd>
 	{#each fields(job.params) as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
 </dl>
 {#if job.error}<pre class="failure">{job.error}</pre>{/if}
@@ -130,6 +136,11 @@
 	dd {
 		margin: 0;
 		overflow-wrap: anywhere;
+	}
+
+	.charge {
+		display: block;
+		font-size: 0.875rem;
 	}
 
 	@media (width < 640px) {

@@ -13,3 +13,5 @@ export function quickRanges(today = new Date()): QuickRange[] {
 }
 
 export const ALL_DATES = '1970-01-01';
+
+export const costRanges = [7, 30, 90, 365];

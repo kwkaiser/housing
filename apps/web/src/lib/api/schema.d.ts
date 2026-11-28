@@ -94,6 +94,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarize Apify and OpenRouter charges by day and collection */
+        get: operations["getCosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/favorites": {
         parameters: {
             query?: never;
@@ -608,6 +625,83 @@ export interface components {
              */
             unlisted: number;
         };
+        APICostBreakdown: {
+            /**
+             * Format: double
+             * @description Scraping charges reported by Apify for its actor runs
+             */
+            apify_usd: number;
+            /**
+             * Format: double
+             * @description Model charges reported by OpenRouter
+             */
+            openrouter_usd: number;
+            /** Format: double */
+            total_usd: number;
+        };
+        APICostCollection: {
+            /**
+             * Format: double
+             * @description Scraping charges reported by Apify for its actor runs
+             */
+            apify_usd: number;
+            /** @description Empty for charges outside a collection run, such as drafting profiles */
+            collection_id: string;
+            /**
+             * Format: double
+             * @description Model charges reported by OpenRouter
+             */
+            openrouter_usd: number;
+            /** Format: double */
+            total_usd: number;
+        };
+        APICostDay: {
+            /**
+             * Format: double
+             * @description Scraping charges reported by Apify for its actor runs
+             */
+            apify_usd: number;
+            /** Format: date */
+            day: string;
+            /**
+             * Format: double
+             * @description Model charges reported by OpenRouter
+             */
+            openrouter_usd: number;
+            /** Format: double */
+            total_usd: number;
+        };
+        APICostItem: {
+            /**
+             * Format: int64
+             * @description Actor runs or model calls
+             */
+            charges: number;
+            /** Format: double */
+            cost_usd: number;
+            /** @description The Apify actor or OpenRouter model charged; empty for charges recorded before items were tracked */
+            item: string;
+            /** @enum {string} */
+            provider: "apify" | "openrouter";
+        };
+        APICosts: {
+            /** @description Most expensive first */
+            collections: components["schemas"]["APICostCollection"][];
+            /** @description Every day in range, including days with no charges */
+            days: components["schemas"]["APICostDay"][];
+            /** Format: date */
+            from: string;
+            /** @description Most expensive first */
+            items: components["schemas"]["APICostItem"][];
+            /**
+             * Format: double
+             * @description Everything charged before from, to start a running total
+             */
+            prior_usd: number;
+            /** Format: date */
+            to: string;
+            total: components["schemas"]["APICostBreakdown"];
+        };
         APICreateCollection: {
             /** @description Required amenities; furnished and short_term apply to rent mode only; an empty list clears them */
             amenities?: string[];
@@ -778,8 +872,13 @@ export interface components {
         };
         APIJob: {
             collection_id?: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Everything charged while the job ran: Apify actor runs and OpenRouter model calls
+             */
             cost_usd: number;
+            /** @description What the job was charged for, most expensive first; only when getting one job */
+            costs?: components["schemas"]["APICostItem"][];
             /** Format: date-time */
             created_at: string;
             error?: string;
@@ -1585,6 +1684,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIJob"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getCosts: {
+        parameters: {
+            query?: {
+                /** @description First day to include; defaults to 29 days before to */
+                from?: string;
+                /** @description Last day to include; defaults to today */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APICosts"];
                 };
             };
             /** @description Error */

@@ -39,6 +39,7 @@ const (
 type Clients struct {
 	OpenRouter func(apiKey string) openrouter.Completer
 	Apify      func(token string, maxChargeUSD float64) apify.Runner
+	ApifyRuns  func(token string) ApifyRuns
 	Provider   func(source listing.Source, runner apify.Runner) (listing.Provider, error)
 	Lookup     func(rawURL string, runner apify.Runner) (listing.Lookup, error)
 	Photos     media.Fetcher
@@ -72,12 +73,17 @@ func Open(ctx context.Context, cfg Config) (*Service, error) {
 	if c.OpenRouter == nil {
 		c.OpenRouter = func(key string) openrouter.Completer { return openrouter.NewClient(key) }
 	}
+	completer := c.OpenRouter
+	c.OpenRouter = func(key string) openrouter.Completer { return openrouter.Metered(completer(key)) }
 	if c.Apify == nil {
 		c.Apify = func(token string, maxChargeUSD float64) apify.Runner {
 			client := apify.NewClient(token)
 			client.MaxTotalChargeUSD = maxChargeUSD
 			return client
 		}
+	}
+	if c.ApifyRuns == nil {
+		c.ApifyRuns = func(token string) ApifyRuns { return apify.NewClient(token) }
 	}
 	if c.Provider == nil {
 		c.Provider = NewProvider

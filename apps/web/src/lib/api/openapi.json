@@ -170,6 +170,175 @@
         ],
         "type": "object"
       },
+      "APICostBreakdown": {
+        "additionalProperties": false,
+        "properties": {
+          "apify_usd": {
+            "description": "Scraping charges reported by Apify for its actor runs",
+            "format": "double",
+            "type": "number"
+          },
+          "openrouter_usd": {
+            "description": "Model charges reported by OpenRouter",
+            "format": "double",
+            "type": "number"
+          },
+          "total_usd": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_usd",
+          "apify_usd",
+          "openrouter_usd"
+        ],
+        "type": "object"
+      },
+      "APICostCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "apify_usd": {
+            "description": "Scraping charges reported by Apify for its actor runs",
+            "format": "double",
+            "type": "number"
+          },
+          "collection_id": {
+            "description": "Empty for charges outside a collection run, such as drafting profiles",
+            "type": "string"
+          },
+          "openrouter_usd": {
+            "description": "Model charges reported by OpenRouter",
+            "format": "double",
+            "type": "number"
+          },
+          "total_usd": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "collection_id",
+          "total_usd",
+          "apify_usd",
+          "openrouter_usd"
+        ],
+        "type": "object"
+      },
+      "APICostDay": {
+        "additionalProperties": false,
+        "properties": {
+          "apify_usd": {
+            "description": "Scraping charges reported by Apify for its actor runs",
+            "format": "double",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "openrouter_usd": {
+            "description": "Model charges reported by OpenRouter",
+            "format": "double",
+            "type": "number"
+          },
+          "total_usd": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "total_usd",
+          "apify_usd",
+          "openrouter_usd"
+        ],
+        "type": "object"
+      },
+      "APICostItem": {
+        "additionalProperties": false,
+        "properties": {
+          "charges": {
+            "description": "Actor runs or model calls",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "format": "double",
+            "type": "number"
+          },
+          "item": {
+            "description": "The Apify actor or OpenRouter model charged; empty for charges recorded before items were tracked",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "apify",
+              "openrouter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "item",
+          "charges",
+          "cost_usd"
+        ],
+        "type": "object"
+      },
+      "APICosts": {
+        "additionalProperties": false,
+        "properties": {
+          "collections": {
+            "description": "Most expensive first",
+            "items": {
+              "$ref": "#/components/schemas/APICostCollection"
+            },
+            "type": "array"
+          },
+          "days": {
+            "description": "Every day in range, including days with no charges",
+            "items": {
+              "$ref": "#/components/schemas/APICostDay"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "description": "Most expensive first",
+            "items": {
+              "$ref": "#/components/schemas/APICostItem"
+            },
+            "type": "array"
+          },
+          "prior_usd": {
+            "description": "Everything charged before from, to start a running total",
+            "format": "double",
+            "type": "number"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/APICostBreakdown"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "prior_usd",
+          "total",
+          "days",
+          "collections",
+          "items"
+        ],
+        "type": "object"
+      },
       "APICreateCollection": {
         "additionalProperties": false,
         "properties": {
@@ -604,8 +773,16 @@
             "type": "string"
           },
           "cost_usd": {
+            "description": "Everything charged while the job ran: Apify actor runs and OpenRouter model calls",
             "format": "double",
             "type": "number"
+          },
+          "costs": {
+            "description": "What the job was charged for, most expensive first; only when getting one job",
+            "items": {
+              "$ref": "#/components/schemas/APICostItem"
+            },
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -2698,6 +2875,61 @@
         "summary": "Queue a run of a collection",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/costs": {
+      "get": {
+        "operationId": "getCosts",
+        "parameters": [
+          {
+            "description": "First day to include; defaults to 29 days before to",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "First day to include; defaults to 29 days before to",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last day to include; defaults to today",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Last day to include; defaults to today",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APICosts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Summarize Apify and OpenRouter charges by day and collection",
+        "tags": [
+          "costs"
         ]
       }
     },

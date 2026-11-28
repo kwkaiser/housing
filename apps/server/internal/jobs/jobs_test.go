@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"git.kwkaiser.io/kwkaiser/housing/internal/collection"
+	"git.kwkaiser.io/kwkaiser/housing/internal/cost"
 	"git.kwkaiser.io/kwkaiser/housing/internal/listing"
 	"git.kwkaiser.io/kwkaiser/housing/internal/profile"
 	"git.kwkaiser.io/kwkaiser/housing/internal/service"
@@ -51,6 +52,7 @@ func (f *fakeExec) RunCollection(ctx context.Context, id string, log *slog.Logge
 	f.mu.Lock()
 	f.runs = append(f.runs, id)
 	f.mu.Unlock()
+	cost.Record(ctx, cost.Charge{Provider: cost.Apify, Item: "actor", Ref: "run", CostUSD: 0.5})
 	log.Info("fetched "+id, "stage", service.StageFetch, "listings", 3)
 	if f.started != nil {
 		f.started <- id
@@ -60,7 +62,8 @@ func (f *fakeExec) RunCollection(ctx context.Context, id string, log *slog.Logge
 		log.Warn("stopping", "stage", service.StageRun)
 		return service.RunResult{Collection: id}, ctx.Err()
 	}
-	res := service.RunResult{Collection: id, Mode: profile.ModeRent, Fetched: 3, Stats: profile.BatchStats{Calls: 2, CostUSD: 0.04}}
+	cost.Record(ctx, cost.Charge{Provider: cost.OpenRouter, Item: "model", CostUSD: 0.25})
+	res := service.RunResult{Collection: id, Mode: profile.ModeRent, Fetched: 3, Stats: profile.BatchStats{Calls: 2, CostUSD: 0.25}}
 	res.AssessErr = f.assessErr
 	res.SourceErrs = f.sourceErrs
 	if f.err != nil {
@@ -70,7 +73,8 @@ func (f *fakeExec) RunCollection(ctx context.Context, id string, log *slog.Logge
 	return res, nil
 }
 
-func (f *fakeExec) CreateProfileFromURL(_ context.Context, o service.CreateProfileOptions, log *slog.Logger) (profile.Profile, error) {
+func (f *fakeExec) CreateProfileFromURL(ctx context.Context, o service.CreateProfileOptions, log *slog.Logger) (profile.Profile, error) {
+	cost.Record(ctx, cost.Charge{Provider: cost.OpenRouter, Item: "model", CostUSD: 0.01})
 	log.Info("reference "+o.URL, "stage", service.StageProfile)
 	return profile.Profile{ID: o.ID, Name: o.Name, Want: make([]profile.Criterion, 2), Drafted: &profile.Drafted{CostUSD: 0.01}}, nil
 }
@@ -153,8 +157,15 @@ func TestRunnerRecordsJobs(t *testing.T) {
 		if err := json.Unmarshal(j.Result, &res); err != nil {
 			t.Fatal(err)
 		}
-		if j.Status != StatusSucceeded || j.CostUSD != 0.04 || j.Error != "" || j.Trigger != string(TriggerManual) || res.Fetched != 3 || res.Stats.Calls != 2 || j.StartedAt.IsZero() || j.FinishedAt.IsZero() {
+		if j.Status != StatusSucceeded || j.CostUSD != 0.75 || j.Error != "" || j.Trigger != string(TriggerManual) || res.Fetched != 3 || res.Stats.Calls != 2 || j.StartedAt.IsZero() || j.FinishedAt.IsZero() {
 			t.Errorf("job = %+v result = %+v", j, res)
+		}
+		charges, err := q.Charges(ctx, id)
+		if err != nil || !slices.Equal(charges, []Charges{
+			{CollectionID: "somerville", Provider: cost.Apify, Item: "actor", Charges: 1, CostUSD: 0.5},
+			{CollectionID: "somerville", Provider: cost.OpenRouter, Item: "model", Charges: 1, CostUSD: 0.25},
+		}) {
+			t.Errorf("charges = %+v %v", charges, err)
 		}
 		events, err := q.Events(ctx, id)
 		if err != nil || len(events) != 2 || events[0].Message != "fetched somerville" || events[1].Message != "graded" {
@@ -207,7 +218,7 @@ func TestRunnerRecordsFailure(t *testing.T) {
 		start(t, q, &fakeExec{err: errors.New("OPENROUTER_API_KEY is not set")})
 		id, _ := q.Enqueue(t.Context(), RunCollectionParams{CollectionID: "c"})
 		j := wait(t, q, id)
-		if j.Status != StatusFailed || j.Error != "OPENROUTER_API_KEY is not set" || j.CostUSD != 0.04 || j.Result != nil {
+		if j.Status != StatusFailed || j.Error != "OPENROUTER_API_KEY is not set" || j.CostUSD != 0.75 || j.Result != nil {
 			t.Errorf("job = %+v", j)
 		}
 	})

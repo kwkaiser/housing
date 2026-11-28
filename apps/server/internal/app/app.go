@@ -26,6 +26,7 @@ type Jobs interface {
 	Job(ctx context.Context, id int64) (jobs.Job, error)
 	Jobs(ctx context.Context, f jobs.Filter) ([]jobs.Job, error)
 	Events(ctx context.Context, id int64) ([]jobs.Event, error)
+	Charges(ctx context.Context, id int64) ([]jobs.Charges, error)
 	ActiveForCollection(ctx context.Context, collectionID string) (jobs.Job, bool, error)
 	LatestForCollection(ctx context.Context, collectionID string) (jobs.Job, bool, error)
 }

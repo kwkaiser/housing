@@ -13,6 +13,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"git.kwkaiser.io/kwkaiser/housing/internal/cost"
 	"git.kwkaiser.io/kwkaiser/housing/internal/telemetry"
 )
 
@@ -30,10 +31,11 @@ func NewClient(token string) *Client {
 }
 
 type run struct {
-	ID               string `json:"id"`
-	Status           string `json:"status"`
-	StatusMessage    string `json:"statusMessage"`
-	DefaultDatasetID string `json:"defaultDatasetId"`
+	ID               string  `json:"id"`
+	Status           string  `json:"status"`
+	StatusMessage    string  `json:"statusMessage"`
+	DefaultDatasetID string  `json:"defaultDatasetId"`
+	UsageTotalUSD    float64 `json:"usageTotalUsd"`
 }
 
 func (r run) finished() bool {
@@ -86,6 +88,8 @@ func (c *Client) Run(ctx context.Context, actorID string, input any) (items []js
 	}
 
 	r := envelope.Data
+	span.SetAttributes(attribute.Float64("cost_usd", r.UsageTotalUSD))
+	cost.Record(ctx, cost.Charge{Provider: cost.Apify, Item: actorID, Ref: r.ID, CostUSD: r.UsageTotalUSD})
 	if r.Status != "SUCCEEDED" {
 		return nil, fmt.Errorf("run %s of %s %s: %s", r.ID, actorID, r.Status, r.StatusMessage)
 	}

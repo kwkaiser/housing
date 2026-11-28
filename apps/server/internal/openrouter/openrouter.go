@@ -47,6 +47,7 @@ type Schema struct {
 }
 
 type Response struct {
+	ID           string
 	Model        string
 	Content      string
 	CostUSD      float64
@@ -256,7 +257,7 @@ func messages(req Request) []components.ChatMessages {
 }
 
 func toResponse(r components.ChatResult) Response {
-	out := Response{Model: r.Model}
+	out := Response{ID: r.ID, Model: r.Model}
 	if u := r.Usage; u != nil {
 		if cost, ok := u.Cost.GetOrZero(); ok {
 			out.CostUSD = cost

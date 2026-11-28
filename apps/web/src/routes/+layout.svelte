@@ -2,6 +2,7 @@
 	import '../app.css';
 	import ActivityIcon from '@lucide/svelte/icons/activity';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import CircleDollarSignIcon from '@lucide/svelte/icons/circle-dollar-sign';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import HouseIcon from '@lucide/svelte/icons/house';
@@ -25,7 +26,8 @@
 		{ label: 'Favorites', href: '/favorites', icon: StarIcon, fillActive: true },
 		{ label: 'Collections', href: '/collections', icon: FolderIcon },
 		{ label: 'Profiles', href: '/profiles', icon: UserIcon, secondary: true },
-		{ label: 'Jobs', href: '/jobs', icon: ActivityIcon, secondary: true }
+		{ label: 'Jobs', href: '/jobs', icon: ActivityIcon, secondary: true },
+		{ label: 'Costs', href: '/costs', icon: CircleDollarSignIcon, secondary: true }
 	];
 
 	let more = $state(false);

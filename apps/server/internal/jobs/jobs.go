@@ -33,10 +33,11 @@ const (
 )
 
 type (
-	Job    = store.Job
-	Event  = store.JobEvent
-	Filter = store.JobFilter
-	Status = store.JobStatus
+	Job     = store.Job
+	Event   = store.JobEvent
+	Charges = store.ChargeTotal
+	Filter  = store.JobFilter
+	Status  = store.JobStatus
 )
 
 const (
@@ -281,4 +282,8 @@ func (q *Queue) ActiveForCollection(ctx context.Context, collectionID string) (J
 
 func (q *Queue) LatestForCollection(ctx context.Context, collectionID string) (Job, bool, error) {
 	return q.db.LatestJob(ctx, string(KindRunCollection), collectionID)
+}
+
+func (q *Queue) Charges(ctx context.Context, id int64) ([]Charges, error) {
+	return q.db.JobCharges(ctx, id)
 }

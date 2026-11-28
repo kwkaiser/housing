@@ -12,6 +12,7 @@ export type ListingDetail = Schemas['APIListingDetail'];
 export type Grade = Schemas['APIGrade'];
 export type Job = Schemas['APIJob'];
 export type JobEvent = Schemas['APIJobEvent'];
+export type Costs = Schemas['APICosts'];
 export type Meta = Schemas['APIMeta'];
 export type MapConfig = Schemas['APIMapConfig'];
 export type MapPins = Schemas['APIMapPins'];

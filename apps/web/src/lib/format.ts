@@ -40,6 +40,16 @@ export function cost(usd: number): string {
 	return usd < 1 ? `$${usd.toFixed(3)}` : `$${usd.toFixed(2)}`;
 }
 
+const providers: Record<string, string> = { apify: 'Apify', openrouter: 'OpenRouter' };
+
+export function providerLabel(provider: string): string {
+	return providers[provider] ?? provider;
+}
+
+export function usd(n: number): string {
+	return `$${n.toFixed(n >= 100 ? 0 : 2)}`;
+}
+
 export function ago(iso: string | undefined, now = Date.now()): string {
 	if (!iso) return '-';
 	const d = now - Date.parse(iso);

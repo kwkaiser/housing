@@ -10,6 +10,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"git.kwkaiser.io/kwkaiser/housing/internal/cost"
 	"git.kwkaiser.io/kwkaiser/housing/internal/profile"
 	"git.kwkaiser.io/kwkaiser/housing/internal/service"
 	"git.kwkaiser.io/kwkaiser/housing/internal/telemetry"
@@ -75,8 +76,11 @@ func (r *Runner) next(ctx context.Context) (bool, error) {
 	events := slog.NewJSONHandler(&eventWriter{ctx: persist, db: q.db, job: j.ID, now: q.now, fallback: log}, nil)
 	jobLog := slog.New(slog.NewMultiHandler(log.Handler(), events))
 
-	cost, result, runErr := r.execute(ctx, j, jobLog)
-	j.FinishedAt, j.CostUSD = q.now(), cost
+	tally := cost.NewTally(q.db.ChargeSink(persist, j.ID, j.CollectionID, q.now), func(c cost.Charge, err error) {
+		log.Error("record charge", "provider", c.Provider, "item", c.Item, "cost_usd", c.CostUSD, "err", err)
+	})
+	result, runErr := r.execute(cost.With(ctx, tally), j, jobLog)
+	j.FinishedAt, j.CostUSD = q.now(), tally.Total()
 	switch {
 	case ctx.Err() != nil:
 		j.Status, j.Error = StatusCancelled, cmp.Or(runErr, ctx.Err()).Error()
@@ -106,44 +110,44 @@ func (r *Runner) next(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-func (r *Runner) execute(ctx context.Context, j Job, log *slog.Logger) (float64, any, error) {
+func (r *Runner) execute(ctx context.Context, j Job, log *slog.Logger) (any, error) {
 	switch Kind(j.Kind) {
 	case KindRunCollection:
 		var p RunCollectionParams
 		if err := decode(j, &p); err != nil {
-			return 0, nil, err
+			return nil, err
 		}
 		res, err := r.Exec.RunCollection(ctx, p.CollectionID, log)
 		if err != nil && res.Day == "" {
-			return res.Stats.CostUSD, nil, err
+			return nil, err
 		}
-		return res.Stats.CostUSD, runResult(res), err
+		return runResult(res), err
 	case KindCreateProfile:
 		var p CreateProfileParams
 		if err := decode(j, &p); err != nil {
-			return 0, nil, err
+			return nil, err
 		}
 		prof, err := r.Exec.CreateProfileFromURL(ctx, p.options(), log)
-		return draftCost(prof), profileResult(prof), err
+		return profileResult(prof), err
 	case KindDraftProfile:
 		var p DraftProfileParams
 		if err := decode(j, &p); err != nil {
-			return 0, nil, err
+			return nil, err
 		}
 		prof, err := r.Exec.DraftProfile(ctx, p.ProfileID, service.DraftOptions{Model: p.Model, Notes: p.Notes}, log)
-		return draftCost(prof), profileResult(prof), err
+		return profileResult(prof), err
 	case KindPruneMedia:
 		var p PruneMediaParams
 		if err := decode(j, &p); err != nil {
-			return 0, nil, err
+			return nil, err
 		}
 		res, err := r.Exec.PruneMedia(ctx, p.options(), log)
 		if err != nil {
-			return 0, nil, err
+			return nil, err
 		}
-		return 0, pruneResult(res), nil
+		return pruneResult(res), nil
 	default:
-		return 0, nil, fmt.Errorf("unsupported job kind %q", j.Kind)
+		return nil, fmt.Errorf("unsupported job kind %q", j.Kind)
 	}
 }
 
@@ -152,13 +156,6 @@ func decode(j Job, v any) error {
 		return fmt.Errorf("job %d params: %w", j.ID, err)
 	}
 	return nil
-}
-
-func draftCost(p profile.Profile) float64 {
-	if p.Drafted == nil {
-		return 0
-	}
-	return p.Drafted.CostUSD
 }
 
 func profileResult(p profile.Profile) any {
