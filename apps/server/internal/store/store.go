@@ -150,83 +150,206 @@ func (s *Store) load(ctx context.Context, query string, args ...any) ([]listing.
 	defer rows.Close()
 
 	var out []listing.Listing
-	index := map[string]int{}
 	for rows.Next() {
 		var (
-			l          listing.Listing
-			observedAt string
-			url, offer string
-			data       string
-			collages   sql.NullString
+			price            listing.Money
+			observedAt       string
+			url, offer, data string
+			collages         sql.NullString
 		)
-		if err := rows.Scan(&l.Price.Cents, &l.Price.Currency, &observedAt, &url, &offer, &data, &collages); err != nil {
+		if err := rows.Scan(&price.Cents, &price.Currency, &observedAt, &url, &offer, &data, &collages); err != nil {
 			return nil, err
 		}
-		price := l.Price
-		if err := json.Unmarshal([]byte(data), &l); err != nil {
+		l, err := decodeVersion(price, url, offer, data, collages)
+		if err != nil {
 			return nil, err
 		}
-		l.Price, l.URL, l.Offer = price, url, listing.OfferType(offer)
-		if l.ObservedAt, err = time.Parse(time.RFC3339Nano, observedAt); err != nil {
+		if l, err = observed(l, price, observedAt); err != nil {
 			return nil, err
 		}
-		if collages.Valid {
-			if err := json.Unmarshal([]byte(collages.String), &l.Collages); err != nil {
-				return nil, err
-			}
-		}
-		index[key(l.Source, l.SourceID)] = len(out)
 		out = append(out, l)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if err := s.loadAssessments(ctx, out, index); err != nil {
+	rows.Close()
+	if err := s.loadAssessments(ctx, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (s *Store) loadAssessments(ctx context.Context, ls []listing.Listing, index map[string]int) error {
+func (s *Store) LoadDays(ctx context.Context, collection, from, to string) (map[string][]listing.Listing, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT o.day, o.version_id, o.price_cents, o.currency, o.observed_at, l.url, l.offer, v.data, v.collages
+		FROM collection_observations c
+		JOIN observations o ON o.day = c.day AND o.source = c.source AND o.source_id = c.source_id
+		JOIN listings l ON l.source = o.source AND l.source_id = o.source_id
+		JOIN versions v ON v.id = o.version_id
+		WHERE c.collection = ?1 AND (?2 = '' OR c.day >= ?2) AND (?3 = '' OR c.day <= ?3)
+		ORDER BY o.day, o.source, o.source_id`, collection, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	type sighting struct {
+		day        string
+		version    int
+		price      listing.Money
+		observedAt string
+	}
+	var (
+		sightings []sighting
+		versions  []listing.Listing
+		byVersion = map[int64]int{}
+	)
+	for rows.Next() {
+		var (
+			day              string
+			versionID        int64
+			price            listing.Money
+			observedAt       string
+			url, offer, data string
+			collages         sql.NullString
+		)
+		if err := rows.Scan(&day, &versionID, &price.Cents, &price.Currency, &observedAt, &url, &offer, &data, &collages); err != nil {
+			return nil, err
+		}
+		i, ok := byVersion[versionID]
+		if !ok {
+			l, err := decodeVersion(price, url, offer, data, collages)
+			if err != nil {
+				return nil, err
+			}
+			i = len(versions)
+			byVersion[versionID] = i
+			versions = append(versions, l)
+		}
+		sightings = append(sightings, sighting{day, i, price, observedAt})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if err := s.loadAssessments(ctx, versions); err != nil {
+		return nil, err
+	}
+	out := map[string][]listing.Listing{}
+	for _, sg := range sightings {
+		l, err := observed(versions[sg.version], sg.price, sg.observedAt)
+		if err != nil {
+			return nil, err
+		}
+		out[sg.day] = append(out[sg.day], l)
+	}
+	return out, nil
+}
+
+func decodeVersion(price listing.Money, url, offer, data string, collages sql.NullString) (listing.Listing, error) {
+	l := listing.Listing{Price: price}
+	if err := json.Unmarshal([]byte(data), &l); err != nil {
+		return l, err
+	}
+	l.URL, l.Offer = url, listing.OfferType(offer)
+	if collages.Valid {
+		if err := json.Unmarshal([]byte(collages.String), &l.Collages); err != nil {
+			return l, err
+		}
+	}
+	return l, nil
+}
+
+func observed(l listing.Listing, price listing.Money, observedAt string) (listing.Listing, error) {
+	t, err := time.Parse(time.RFC3339Nano, observedAt)
+	if err != nil {
+		return l, err
+	}
+	l.Price, l.ObservedAt = price, t
+	return l, nil
+}
+
+func (s *Store) loadAssessments(ctx context.Context, ls []listing.Listing) error {
 	if len(ls) == 0 {
 		return nil
 	}
-	keys := make([][2]string, len(ls))
+	index := map[string][]int{}
+	var keys [][2]string
 	for i, l := range ls {
-		keys[i] = [2]string{string(l.Source), l.SourceID}
+		k := key(l.Source, l.SourceID)
+		if _, ok := index[k]; !ok {
+			keys = append(keys, [2]string{string(l.Source), l.SourceID})
+		}
+		index[k] = append(index[k], i)
 	}
 	b, err := json.Marshal(keys)
 	if err != nil {
 		return err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT source, source_id, profile_id, data FROM assessments
+		SELECT source, source_id, profile_id, model, input_hash, data FROM assessments
 		WHERE (source, source_id) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))
 		ORDER BY assessed_at, id`, string(b))
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	for rows.Next() {
-		var source, sourceID, profileID, data string
-		if err := rows.Scan(&source, &sourceID, &profileID, &data); err != nil {
-			return err
-		}
-		i, ok := index[key(listing.Source(source), sourceID)]
-		if !ok {
-			continue
-		}
-		var a listing.Assessment
-		if err := json.Unmarshal([]byte(data), &a); err != nil {
-			return err
-		}
-		current := profile.InputHash(ls[i])
-		if prev, ok := ls[i].Assessment(profileID, a.Model); ok && prev.InputHash == current && a.InputHash != current {
-			continue
-		}
-		ls[i] = ls[i].WithAssessment(profileID, a)
+
+	type slot struct {
+		listing         int
+		profile, model  string
+		inputHash, data string
 	}
-	return rows.Err()
+	var slots []slot
+	type slotKey struct {
+		listing        int
+		profile, model string
+	}
+	bySlot := map[slotKey]int{}
+	inputs := make([]string, len(ls))
+	for rows.Next() {
+		var source, sourceID, profileID, model, inputHash, data string
+		if err := rows.Scan(&source, &sourceID, &profileID, &model, &inputHash, &data); err != nil {
+			return err
+		}
+		for _, i := range index[key(listing.Source(source), sourceID)] {
+			if inputs[i] == "" {
+				inputs[i] = profile.InputHash(ls[i])
+			}
+			current := inputs[i]
+			k := slotKey{i, profileID, model}
+			j, ok := bySlot[k]
+			if !ok {
+				prev, had := ls[i].Assessment(profileID, model)
+				if had && prev.InputHash == current && inputHash != current {
+					continue
+				}
+				bySlot[k] = len(slots)
+				slots = append(slots, slot{i, profileID, model, inputHash, data})
+				continue
+			}
+			if slots[j].inputHash == current && inputHash != current {
+				continue
+			}
+			slots[j].inputHash, slots[j].data = inputHash, data
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	decoded := map[string]listing.Assessment{}
+	for _, sl := range slots {
+		a, ok := decoded[sl.data]
+		if !ok {
+			if err := json.Unmarshal([]byte(sl.data), &a); err != nil {
+				return err
+			}
+			decoded[sl.data] = a
+		}
+		ls[sl.listing] = ls[sl.listing].WithAssessment(sl.profile, a)
+	}
+	return nil
 }
 
 type Run struct {

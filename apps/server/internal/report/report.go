@@ -72,8 +72,37 @@ func (r Report) ProfileIDs() []string {
 	return ids
 }
 
+type prepared struct {
+	Template
+	hash string
+	refs map[string]refScore
+}
+
+type refScore struct {
+	score float64
+	ok    bool
+}
+
+func prepare(templates []Template) []*prepared {
+	out := make([]*prepared, len(templates))
+	for i, t := range templates {
+		out[i] = &prepared{Template: t, hash: t.Profile.Hash(), refs: map[string]refScore{}}
+	}
+	return out
+}
+
+func (p *prepared) referenceScore(model string) (float64, bool) {
+	if r, ok := p.refs[model]; ok {
+		return r.score, r.ok
+	}
+	score, ok := profile.ReferenceScore(p.Profile, p.References, model)
+	p.refs[model] = refScore{score, ok}
+	return score, ok
+}
+
 func Build(templates []Template, listings []listing.Listing, opts Options) Report {
 	r := Report{Templates: templates}
+	ready := prepare(templates)
 	models := map[string]bool{}
 	uncalibrated := map[string]bool{}
 
@@ -81,7 +110,7 @@ func Build(templates []Template, listings []listing.Listing, opts Options) Repor
 		if opts.Offer != "" && g.Primary.Offer != opts.Offer {
 			continue
 		}
-		row, ok, stale := groupRow(templates, g.Members(), opts)
+		row, ok, stale := groupRow(ready, g.Members(), opts)
 		if !ok {
 			if stale {
 				r.Stale++
@@ -137,14 +166,17 @@ func better(a, b Grade) int {
 	)
 }
 
-func groupRow(templates []Template, members []listing.Listing, opts Options) (Row, bool, bool) {
+func groupRow(templates []*prepared, members []listing.Listing, opts Options) (Row, bool, bool) {
 	row := Row{Grades: map[string]Grade{}}
 	stale := false
 	best := -1
+	inputs := make([]string, len(members))
 	for _, t := range templates {
-		hash := t.Profile.Hash()
 		for i, l := range members {
-			byModel, s := assessments(t.Profile.ID, hash, l, opts)
+			if _, graded := l.Assessments[t.Profile.ID]; graded && inputs[i] == "" {
+				inputs[i] = profile.InputHash(l)
+			}
+			byModel, s := assessments(t.Profile.ID, t.hash, inputs[i], l, opts)
 			stale = stale || s
 			if len(byModel) == 0 {
 				continue
@@ -167,14 +199,14 @@ func groupRow(templates []Template, members []listing.Listing, opts Options) (Ro
 	return row, true, stale
 }
 
-func assessments(profileID, hash string, l listing.Listing, opts Options) (map[string]listing.Assessment, bool) {
+func assessments(profileID, hash, input string, l listing.Listing, opts Options) (map[string]listing.Assessment, bool) {
 	byModel := map[string]listing.Assessment{}
 	stale := false
 	for model, a := range l.Assessments[profileID] {
 		if opts.Model != "" && model != opts.Model {
 			continue
 		}
-		if a.ProfileHash != hash || a.InputHash != profile.InputHash(l) {
+		if a.ProfileHash != hash || a.InputHash != input {
 			stale = true
 			if !opts.IncludeStale {
 				continue
@@ -196,7 +228,7 @@ func alsoListed(ls []listing.Listing) []Link {
 	return out
 }
 
-func combine(t Template, byModel map[string]listing.Assessment) Grade {
+func combine(t *prepared, byModel map[string]listing.Assessment) Grade {
 	grade := Grade{Profile: t.Profile.ID, ByModel: byModel}
 	missing := map[string]bool{}
 	dealbreakers := map[string]bool{}
@@ -208,7 +240,7 @@ func combine(t Template, byModel map[string]listing.Assessment) Grade {
 		a := byModel[model]
 		grade.Score += a.Score
 		grade.Coverage += a.Coverage
-		if ref, ok := profile.ReferenceScore(t.Profile, t.References, model); ok {
+		if ref, ok := t.referenceScore(model); ok {
 			relative += 100 * a.Score / ref
 			calibrated++
 		}

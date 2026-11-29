@@ -619,18 +619,70 @@ type CollectionRangeView struct {
 }
 
 func (s *Service) CollectionRange(ctx context.Context, collectionID, from, to string) (CollectionRangeView, error) {
-	db, err := s.catalog(ctx)
+	vs, err := s.CollectionRanges(ctx, []string{collectionID}, from, to)
 	if err != nil {
 		return CollectionRangeView{}, err
 	}
+	return vs[0], nil
+}
+
+func (s *Service) CollectionRanges(ctx context.Context, collectionIDs []string, from, to string) ([]CollectionRangeView, error) {
+	db, err := s.catalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hidden, err := db.HiddenKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cached := map[string]template{}
+	out := make([]CollectionRangeView, 0, len(collectionIDs))
+	for _, id := range collectionIDs {
+		v, err := s.collectionRange(ctx, db, id, from, to, hidden, cached)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+func (s *Service) cachedTemplates(ctx context.Context, db *store.Store, ids []string, cached map[string]template) ([]template, error) {
+	if len(ids) == 0 {
+		return s.templates(ctx, db, ids)
+	}
+	var missing []string
+	for _, id := range ids {
+		if _, ok := cached[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		loaded, err := s.templates(ctx, db, missing)
+		if err != nil {
+			return nil, err
+		}
+		for i, id := range missing {
+			cached[id] = loaded[i]
+		}
+	}
+	out := make([]template, len(ids))
+	for i, id := range ids {
+		out[i] = cached[id]
+	}
+	return out, nil
+}
+
+func (s *Service) collectionRange(ctx context.Context, db *store.Store, collectionID, from, to string, hidden map[string]bool, cached map[string]template) (CollectionRangeView, error) {
 	var v CollectionRangeView
+	var err error
 	if v.Collection, err = db.Collection(ctx, collectionID); err != nil {
 		return v, err
 	}
 	if v.Days, err = db.CollectionDays(ctx, collectionID); err != nil {
 		return v, err
 	}
-	templates, err := s.templates(ctx, db, v.Collection.Profiles)
+	templates, err := s.cachedTemplates(ctx, db, v.Collection.Profiles, cached)
 	if err != nil {
 		return v, err
 	}
@@ -638,7 +690,7 @@ func (s *Service) CollectionRange(ctx context.Context, collectionID, from, to st
 	if err != nil {
 		return v, err
 	}
-	hidden, err := db.HiddenKeys(ctx)
+	byDay, err := db.LoadDays(ctx, collectionID, from, to)
 	if err != nil {
 		return v, err
 	}
@@ -647,10 +699,7 @@ func (s *Service) CollectionRange(ctx context.Context, collectionID, from, to st
 		if from != "" && d.Day < from || to != "" && d.Day > to {
 			continue
 		}
-		listings, err := db.LoadDay(ctx, d.Day, collectionID)
-		if err != nil {
-			return v, err
-		}
+		listings := byDay[d.Day]
 		add := func(rr RangeRow) {
 			key := store.Key(rr.Listing)
 			rr.FirstSeen, rr.Status, rr.PreviousPriceCents = sightings(d.Day, history[key])

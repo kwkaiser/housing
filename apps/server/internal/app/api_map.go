@@ -94,11 +94,16 @@ func (a *App) apiMapPins(ctx context.Context, in *mapPinsInput) (*struct{ Body A
 func (a *App) mapPins(ctx context.Context, cs []collection.Collection, from, to string) (APIMapPins, error) {
 	out := APIMapPins{From: from, To: to, Collections: []APIMapCollection{}, Pins: []APIMapPin{}}
 	seen := map[string]int{}
+	ids := make([]string, len(cs))
 	for i, c := range cs {
-		v, err := a.svc.CollectionRange(ctx, c.ID, from, to)
-		if err != nil {
-			return out, err
-		}
+		ids[i] = c.ID
+	}
+	ranges, err := a.svc.CollectionRanges(ctx, ids, from, to)
+	if err != nil {
+		return out, err
+	}
+	for i, c := range cs {
+		v := ranges[i]
 		mc := APIMapCollection{ID: c.ID, Color: mapColors[i%len(mapColors)]}
 		if n := len(v.Days); n > 0 {
 			mc.LatestDay = v.Days[n-1].Day

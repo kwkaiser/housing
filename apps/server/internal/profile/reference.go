@@ -23,9 +23,10 @@ func ReadCollages(store media.DiskStore, keys []string) ([][]byte, error) {
 func ReferenceScore(p Profile, refs []listing.Listing, model string) (float64, bool) {
 	var sum float64
 	var n int
+	hash := p.Hash()
 	for _, l := range refs {
 		a, ok := l.Assessment(p.ID, model)
-		if !ok || a.ProfileHash != p.Hash() || a.InputHash != InputHash(l) {
+		if !ok || a.ProfileHash != hash || a.InputHash != InputHash(l) {
 			continue
 		}
 		sum += a.Score
