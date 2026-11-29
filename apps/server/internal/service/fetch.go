@@ -105,16 +105,17 @@ func (s *Service) Fetch(ctx context.Context, o FetchOptions, log *slog.Logger) (
 	}
 
 	results := make([][]listing.Listing, len(providers))
+	stages := make([]string, len(providers))
 	failures := make([]error, len(providers))
 	var g errgroup.Group
 	for i, p := range providers {
 		g.Go(func() error {
-			ls, err := s.fetchOne(ctx, p, q, o, flog.With("source", p.Source()))
+			ls, stage, err := s.fetchOne(ctx, p, q, o, flog.With("source", p.Source()))
 			if err != nil {
 				failures[i] = SourceError{Source: p.Source(), Err: err}
 				return nil
 			}
-			results[i] = ls
+			results[i], stages[i] = ls, stage
 			return nil
 		})
 	}
@@ -133,13 +134,20 @@ func (s *Service) Fetch(ctx context.Context, o FetchOptions, log *slog.Logger) (
 	for _, se := range res.SourceErrs {
 		flog.WarnContext(ctx, "source failed; continuing without it", "source", se.Source, "err", se.Err)
 	}
-	listings := slices.Concat(results...)
-
-	stored, err := s.loadStored(ctx, listings)
+	stored, err := s.loadStored(ctx, slices.Concat(results...))
 	if err != nil {
 		return res, err
 	}
-	listings = CarryOver(stored, listings)
+	ShareAmenities(q.Offer, stored, results)
+	for i, ls := range results {
+		if failures[i] != nil {
+			continue
+		}
+		total := len(ls)
+		results[i] = slices.DeleteFunc(ls, func(l listing.Listing) bool { return !q.Matches(l) })
+		flog.InfoContext(ctx, "filtered", "source", providers[i].Source(), "after", stages[i], "matching", len(results[i]), "total", total)
+	}
+	listings := CarryOver(stored, slices.Concat(results...))
 	s.locate(ctx, listings, flog)
 
 	if err := s.observe(ctx, res.Day, o.Collection, listings); err != nil {
@@ -232,7 +240,7 @@ func CarryOver(stored, fresh []listing.Listing) []listing.Listing {
 	return out
 }
 
-func (s *Service) fetchOne(ctx context.Context, p listing.Provider, q listing.Query, o FetchOptions, log *slog.Logger) (_ []listing.Listing, err error) {
+func (s *Service) fetchOne(ctx context.Context, p listing.Provider, q listing.Query, o FetchOptions, log *slog.Logger) (_ []listing.Listing, stage string, err error) {
 	ctx, span := telemetry.Start(ctx, "service.fetchOne", attribute.String("source", string(p.Source())))
 	defer func() { telemetry.End(span, err) }()
 	sourceQuery := q
@@ -244,21 +252,68 @@ func (s *Service) fetchOne(ctx context.Context, p listing.Provider, q listing.Qu
 
 	listings, err := search(ctx, p, sourceQuery)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	log.InfoContext(ctx, "searched", "mode", o.Mode, "listings", len(listings))
 
-	stage := "search"
+	stage = "search"
 	if enricher, ok := p.(listing.Enricher); ok && o.Enrich && len(listings) > 0 {
 		if listings, err = enrich(ctx, p.Source(), enricher, listings); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		stage = "enrich"
 	}
-	total := len(listings)
-	matching := slices.DeleteFunc(listings, func(l listing.Listing) bool { return !q.Matches(l) })
-	log.InfoContext(ctx, "filtered", "after", stage, "matching", len(matching), "total", total)
-	return matching, nil
+	return listings, stage, nil
+}
+
+func ShareAmenities(offer listing.OfferType, stored []listing.Listing, fresh [][]listing.Listing) {
+	type pos struct{ i, j int }
+	at := map[string][]pos{}
+	var pool []listing.Listing
+	for i, ls := range fresh {
+		for j, l := range ls {
+			k := dedupe.Key(l)
+			if _, seen := at[k]; !seen {
+				pool = append(pool, l)
+			}
+			at[k] = append(at[k], pos{i, j})
+		}
+	}
+	if len(pool) == 0 {
+		return
+	}
+	for _, l := range stored {
+		if _, ok := at[dedupe.Key(l)]; !ok && l.Offer == offer && len(l.Amenities) > 0 {
+			pool = append(pool, l)
+		}
+	}
+	for _, g := range dedupe.Groups(pool) {
+		members := g.Members()
+		if len(members) < 2 {
+			continue
+		}
+		shared := map[listing.Amenity]bool{}
+		for _, m := range members {
+			for a, v := range m.Amenities {
+				shared[a] = shared[a] || v
+			}
+		}
+		for _, m := range members {
+			for _, p := range at[dedupe.Key(m)] {
+				l := &fresh[p.i][p.j]
+				merged := maps.Clone(l.Amenities)
+				if merged == nil {
+					merged = map[listing.Amenity]bool{}
+				}
+				for a, v := range shared {
+					if _, ok := merged[a]; !ok {
+						merged[a] = v
+					}
+				}
+				l.Amenities = merged
+			}
+		}
+	}
 }
 
 func search(ctx context.Context, p listing.Provider, q listing.Query) (ls []listing.Listing, err error) {

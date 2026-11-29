@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.kwkaiser.io/kwkaiser/housing/internal/apify"
 	"git.kwkaiser.io/kwkaiser/housing/internal/config"
 	"git.kwkaiser.io/kwkaiser/housing/internal/listing"
 	"git.kwkaiser.io/kwkaiser/housing/internal/profile"
@@ -121,4 +122,96 @@ func TestExclusive(t *testing.T) {
 		t.Fatalf("open after close: %v", err)
 	}
 	again.Close()
+}
+
+func TestShareAmenities(t *testing.T) {
+	sale := func(source listing.Source, id, street string, as ...listing.Amenity) listing.Listing {
+		l := rental(source, id, street)
+		l.Offer = listing.OfferSale
+		l.Price = listing.Money{Cents: 80000000, Currency: "USD"}
+		if len(as) > 0 {
+			l.Amenities = map[listing.Amenity]bool{}
+			for _, a := range as {
+				l.Amenities[a] = true
+			}
+		}
+		return l
+	}
+	shared := map[listing.Amenity]bool{listing.AmenityParking: true}
+	redfin := sale(listing.SourceRedfin, "r1", "7 Windom St", listing.AmenityInUnitLaundry)
+	alone := sale(listing.SourceRedfin, "r2", "31 Fairmount Ave")
+	alone.Amenities = shared
+	sibling := sale(listing.SourceRedfin, "r3", "1 Elm St")
+	sibling.Amenities = shared
+	fresh := [][]listing.Listing{
+		{sale(listing.SourceZillow, "z1", "7 Windom St", listing.AmenityDishwasher, listing.AmenityInUnitLaundry)},
+		{redfin, alone, sibling},
+	}
+	stored := []listing.Listing{
+		sale(listing.SourceZillow, "z2", "31 Fairmount Ave", listing.AmenityDishwasher),
+		func() listing.Listing {
+			l := sale(listing.SourceZillow, "z3", "1 Elm St", listing.AmenityAirConditioning)
+			l.Offer = listing.OfferRent
+			return l
+		}(),
+	}
+
+	ShareAmenities(listing.OfferSale, stored, fresh)
+
+	if got := fresh[1][0].Amenities; !got[listing.AmenityDishwasher] || !got[listing.AmenityInUnitLaundry] {
+		t.Errorf("redfin listing should take the dishwasher its zillow duplicate reports: %v", got)
+	}
+	if got := fresh[1][1].Amenities; !got[listing.AmenityDishwasher] || !got[listing.AmenityParking] {
+		t.Errorf("a stored duplicate should also share its amenities: %v", got)
+	}
+	if got := fresh[1][2].Amenities; got[listing.AmenityAirConditioning] {
+		t.Errorf("a duplicate offered for rent should not share amenities with a sale: %v", got)
+	}
+	if shared[listing.AmenityDishwasher] {
+		t.Errorf("sharing must not write through a map other listings hold: %v", shared)
+	}
+}
+
+func TestFetchMatchesOnSharedAmenities(t *testing.T) {
+	beds := 2
+	sale := func(source listing.Source, id string, as map[listing.Amenity]bool) listing.Listing {
+		return listing.Listing{
+			Source: source, SourceID: id, URL: "https://example.com/" + id, Offer: listing.OfferSale, Beds: &beds,
+			Price:     listing.Money{Cents: 80000000, Currency: "USD"},
+			Address:   listing.Address{Street: "7 Windom St", PostalCode: "02144", Formatted: "7 Windom St, Somerville, MA 02144"},
+			Amenities: as,
+		}
+	}
+	providers := map[listing.Source][]listing.Listing{
+		listing.SourceZillow: {sale(listing.SourceZillow, "z1", map[listing.Amenity]bool{listing.AmenityDishwasher: true, listing.AmenityInUnitLaundry: true})},
+		listing.SourceRedfin: {sale(listing.SourceRedfin, "r1", map[listing.Amenity]bool{listing.AmenityInUnitLaundry: true})},
+	}
+	root := t.TempDir()
+	svc := openService(t, Config{
+		DataDir: root + "/data",
+		Keys:    config.Config{ApifyToken: "apify"},
+		Clients: Clients{
+			Apify: func(string, float64) apify.Runner { return nil },
+			Provider: func(source listing.Source, _ apify.Runner) (listing.Provider, error) {
+				return fakeProvider{source: source, listings: providers[source]}, nil
+			},
+			Geocoder: fakeGeocoder{},
+		},
+	})
+	var logs logBuffer
+	res, err := svc.Fetch(t.Context(), FetchOptions{
+		Collection: "somerville-buy",
+		Sources:    []listing.Source{listing.SourceZillow, listing.SourceRedfin},
+		Mode:       profile.ModeBuy,
+		Search:     profile.Search{Location: "02144", Limit: 10, Amenities: []listing.Amenity{listing.AmenityInUnitLaundry, listing.AmenityDishwasher}},
+	}, logs.logger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Observed != 2 || res.Distinct != 1 {
+		t.Errorf("observed=%d distinct=%d, want both sources kept and collapsed to one home", res.Observed, res.Distinct)
+	}
+	if want := `msg=filtered stage=fetch source=redfin after=search matching=1 total=1`; !strings.Contains(logs.String(), want) {
+		t.Errorf("missing %q in\n%s", want, logs.String())
+	}
 }
