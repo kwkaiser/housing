@@ -19,6 +19,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      GOEXPERIMENT: jsonv2
     defaults:
       run:
         working-directory: apps/server

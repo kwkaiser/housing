@@ -19,6 +19,7 @@ buildGoModule {
   subPackages = [ "cmd/housing" ];
   tags = [ "timetzdata" ];
   env.CGO_ENABLED = 0;
+  env.GOEXPERIMENT = "jsonv2";
 
   ldflags = [
     "-s"

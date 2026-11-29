@@ -88,6 +88,7 @@
             nodejs
             pnpm
           ];
+          GOEXPERIMENT = "jsonv2";
         };
 
         devShells.android = pkgs.mkShell {
