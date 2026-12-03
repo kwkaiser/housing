@@ -12,7 +12,7 @@ buildGoModule {
   pname = "housing";
   inherit version src;
 
-  vendorHash = "sha256-bwJa54Q8//XHM6KUX5SjK77D8qCCiFuo3LCFpuUJYlI=";
+  vendorHash = "sha256-WII77bYaH4AkpU1+w7aJfgQM/3W0AbcCpwUVA46iwB4=";
   proxyVendor = true;
   overrideModAttrs = _: { name = "housing-go-modules-${depsKey}"; };
 
