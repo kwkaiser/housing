@@ -52,6 +52,8 @@ TRANSITLAND_API_KEY=...
 
 `TRANSITLAND_API_KEY` is optional and enables the bus and rail route overlays on the map page, with route names, official colors and frequencies on hover. The server fetches Transitland route tiles itself and caches them under `data/tiles/transitland` for 7 days; the key never reaches the browser. Without it, rail falls back to OpenRailwayMap tiles and there is no bus overlay. A free key is available from https://www.transit.land/plans-pricing/. Named bike paths come from OpenFreeMap, which needs no key, cached under `data/tiles/openfreemap`.
 
+`HOUSING_ASSESS_MODEL` is optional and sets the default OpenRouter model used to grade listings; when unset the built-in default (`anthropic/claude-haiku-5.5`) is used. A collection's own model setting overrides it.
+
 ## API
 
 The server also serves a JSON API under `/api/v1` for scripts and agents. Each client authenticates with an access token issued by the OIDC provider to the server's client, sent as a bearer token, such as one from a service account using the client credentials grant.

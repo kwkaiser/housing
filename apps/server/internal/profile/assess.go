@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	DefaultAssessModel           = "google/gemini-3.8-flash"
+	DefaultAssessModel           = "anthropic/claude-haiku-5.5"
 	DefaultAssessReasoningEffort = "low"
 	DefaultAssessMaxTokens       = 8192
 )

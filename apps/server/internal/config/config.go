@@ -10,6 +10,7 @@ const (
 	EnvOpenRouterAPIKey = "OPENROUTER_API_KEY"
 	EnvCartoAPIKey      = "CARTO_API_KEY"
 	EnvTransitlandKey   = "TRANSITLAND_API_KEY"
+	EnvAssessModel      = "HOUSING_ASSESS_MODEL"
 
 	EnvOIDCIssuer       = "HOUSING_OIDC_ISSUER"
 	EnvOIDCClientID     = "HOUSING_OIDC_CLIENT_ID"
@@ -27,6 +28,7 @@ type Config struct {
 	OpenRouterAPIKey string
 	CartoAPIKey      string
 	TransitlandKey   string
+	AssessModel      string
 }
 
 func Load() Config {
@@ -35,6 +37,7 @@ func Load() Config {
 		OpenRouterAPIKey: os.Getenv(EnvOpenRouterAPIKey),
 		CartoAPIKey:      os.Getenv(EnvCartoAPIKey),
 		TransitlandKey:   os.Getenv(EnvTransitlandKey),
+		AssessModel:      os.Getenv(EnvAssessModel),
 	}
 }
 

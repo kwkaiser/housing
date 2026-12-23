@@ -62,6 +62,10 @@ func DefaultAssessOptions() AssessOptions {
 	}
 }
 
+func (s *Service) DefaultAssessModel() string {
+	return cmp.Or(s.cfg.Keys.AssessModel, profile.DefaultAssessModel)
+}
+
 func (s *Service) templates(ctx context.Context, db *store.Store, ids []string) ([]template, error) {
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("at least one profile is required")

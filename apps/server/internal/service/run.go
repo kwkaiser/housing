@@ -40,12 +40,12 @@ type RunResult struct {
 	NotifyErr       error
 }
 
-func CollectionRunOptions(c collection.Collection) RunOptions {
+func (s *Service) CollectionRunOptions(c collection.Collection) RunOptions {
 	a := DefaultAssessOptions()
 	a.Collection = c.ID
 	a.ProfileIDs = c.Profiles
 	a.Mode = c.Mode
-	a.Model = cmp.Or(c.Model, a.Model)
+	a.Model = cmp.Or(c.Model, s.DefaultAssessModel())
 	a.Limit = 0
 	a.MaxCostUSD = 0
 	a.MaxRunUSD = cmp.Or(c.MaxRunCostUSD, DefaultCollectionBudgetUSD)
@@ -71,7 +71,7 @@ func (s *Service) RunCollection(ctx context.Context, collectionID string, log *s
 	if err != nil {
 		return RunResult{}, err
 	}
-	return s.Run(ctx, CollectionRunOptions(c), log)
+	return s.Run(ctx, s.CollectionRunOptions(c), log)
 }
 
 func (s *Service) Run(ctx context.Context, o RunOptions, log *slog.Logger) (res RunResult, err error) {

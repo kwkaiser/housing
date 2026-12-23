@@ -347,12 +347,17 @@ func TestRunNeedsOpenRouterKey(t *testing.T) {
 
 func TestCollectionRunOptions(t *testing.T) {
 	c := collection.Collection{ID: "c", Mode: profile.ModeRent, Profiles: []string{"x"}}
-	o := CollectionRunOptions(c).Assess
-	if o.Limit != 0 || o.MaxCostUSD != 0 || o.MaxRunUSD != DefaultCollectionBudgetUSD || o.Model != profile.DefaultAssessModel {
+	svc := openService(t, Config{DataDir: t.TempDir(), Keys: config.Config{AssessModel: "configured/model"}})
+	o := svc.CollectionRunOptions(c).Assess
+	if o.Limit != 0 || o.MaxCostUSD != 0 || o.MaxRunUSD != DefaultCollectionBudgetUSD || o.Model != "configured/model" {
 		t.Errorf("defaults = %+v", o)
 	}
+	fallback := openService(t, Config{DataDir: t.TempDir()})
+	if o := fallback.CollectionRunOptions(c).Assess; o.Model != profile.DefaultAssessModel {
+		t.Errorf("fallback model = %q, want %q", o.Model, profile.DefaultAssessModel)
+	}
 	c.MaxRunCostUSD, c.Model = 2.5, "m"
-	if o := CollectionRunOptions(c).Assess; o.MaxRunUSD != 2.5 || o.Limit != 0 || o.MaxCostUSD != 0 || o.Model != "m" {
+	if o := svc.CollectionRunOptions(c).Assess; o.MaxRunUSD != 2.5 || o.Limit != 0 || o.MaxCostUSD != 0 || o.Model != "m" {
 		t.Errorf("collection budget = %+v", o)
 	}
 }

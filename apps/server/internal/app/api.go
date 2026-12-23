@@ -942,7 +942,7 @@ func (a *App) apiMeta(_ context.Context, _ *struct{}) (*struct{ Body APIMeta }, 
 		Importances:  profile.Importances,
 		ProfileKinds: []profile.Kind{profile.KindWant, profile.KindAvoid},
 		Defaults: APIDefaults{
-			AssessModel:         profile.DefaultAssessModel,
+			AssessModel:         a.svc.DefaultAssessModel(),
 			DraftModel:          profile.DefaultDraftModel,
 			CollectionBudgetUSD: service.DefaultCollectionBudgetUSD,
 			LookupMaxChargeUSD:  service.DefaultLookupMaxChargeUSD,

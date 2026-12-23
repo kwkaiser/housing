@@ -8,12 +8,16 @@ import (
 func TestLoad(t *testing.T) {
 	t.Setenv(EnvApifyToken, "apify")
 	t.Setenv(EnvOpenRouterAPIKey, "router")
+	t.Setenv(EnvAssessModel, "anthropic/claude-haiku-5.5")
 	cfg := Load()
 	if got, err := cfg.Apify(); err != nil || got != "apify" {
 		t.Fatalf("Apify() = %q, %v", got, err)
 	}
 	if got, err := cfg.OpenRouter(); err != nil || got != "router" {
 		t.Fatalf("OpenRouter() = %q, %v", got, err)
+	}
+	if cfg.AssessModel != "anthropic/claude-haiku-5.5" {
+		t.Fatalf("AssessModel = %q", cfg.AssessModel)
 	}
 }
 
