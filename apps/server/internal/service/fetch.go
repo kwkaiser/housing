@@ -149,6 +149,13 @@ func (s *Service) Fetch(ctx context.Context, o FetchOptions, log *slog.Logger) (
 	}
 	listings := CarryOver(stored, slices.Concat(results...))
 	s.locate(ctx, listings, flog)
+	if len(o.Search.Areas) > 0 {
+		total := len(listings)
+		listings = slices.DeleteFunc(listings, func(l listing.Listing) bool {
+			return !geo.Placed(l) || !o.Search.Contains(*l.Coordinates)
+		})
+		flog.InfoContext(ctx, "filtered to search areas", "matching", len(listings), "total", total)
+	}
 
 	if err := s.observe(ctx, res.Day, o.Collection, listings); err != nil {
 		return res, err

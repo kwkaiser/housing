@@ -17,6 +17,7 @@
 	<CollectionForm
 		meta={data.meta}
 		profiles={data.profiles}
+		config={data.config}
 		collection={data.collection}
 		submit={async (body, clear) => {
 			const { id: _, ...fields } = body;

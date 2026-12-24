@@ -146,6 +146,40 @@ func TestAPICollectionRegions(t *testing.T) {
 	}
 }
 
+func TestAPICollectionAreas(t *testing.T) {
+	_, h, key := apiApp(t)
+
+	unclosed := map[string]any{"type": "Polygon", "coordinates": [][][]float64{{
+		{-71.2, 42.3}, {-71.1, 42.3}, {-71.1, 42.4}, {-71.2, 42.4},
+	}}}
+	body := map[string]any{"id": "areas", "mode": "rent", "sources": []string{"zillow"}, "profiles": []string{"loft"}, "location": "02139", "areas": []any{unclosed}}
+	res, b := apiSend(t, h, http.MethodPost, "/api/v1/collections", key, body)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create = %d\n%s", res.StatusCode, b)
+	}
+	c := decode[APICollection](t, b)
+	if len(c.Search.Areas) != 1 || len(c.Search.Areas[0].Coordinates) != 1 || len(c.Search.Areas[0].Coordinates[0]) != 5 {
+		t.Fatalf("created areas = %+v", c.Search.Areas)
+	}
+	if ring := c.Search.Areas[0].Coordinates[0]; ring[0][0] != ring[4][0] || ring[0][1] != ring[4][1] {
+		t.Errorf("ring was not closed: %v", ring)
+	}
+
+	bad := map[string]any{"areas": []any{map[string]any{"type": "Polygon", "coordinates": [][][]float64{{{0, 0}, {1, 0}, {1, 0}, {0, 0}}}}}}
+	res, b = apiSend(t, h, http.MethodPatch, "/api/v1/collections/areas", key, bad)
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(problemFields(t, b)["body.areas"], "area 1") {
+		t.Errorf("bad area = %d\n%s", res.StatusCode, b)
+	}
+
+	res, b = apiSend(t, h, http.MethodPatch, "/api/v1/collections/areas", key, map[string]any{"areas": []any{}})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("clear = %d\n%s", res.StatusCode, b)
+	}
+	if c := decode[APICollection](t, b); len(c.Search.Areas) != 0 {
+		t.Errorf("cleared areas = %+v", c.Search.Areas)
+	}
+}
+
 func TestAPIFavorites(t *testing.T) {
 	_, h, key := apiApp(t)
 

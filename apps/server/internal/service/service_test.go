@@ -7,6 +7,7 @@ import (
 
 	"git.kwkaiser.io/kwkaiser/housing/internal/apify"
 	"git.kwkaiser.io/kwkaiser/housing/internal/config"
+	"git.kwkaiser.io/kwkaiser/housing/internal/geo"
 	"git.kwkaiser.io/kwkaiser/housing/internal/listing"
 	"git.kwkaiser.io/kwkaiser/housing/internal/profile"
 )
@@ -169,6 +170,47 @@ func TestShareAmenities(t *testing.T) {
 	}
 	if shared[listing.AmenityDishwasher] {
 		t.Errorf("sharing must not write through a map other listings hold: %v", shared)
+	}
+}
+
+func TestFetchFiltersToAreas(t *testing.T) {
+	inside := rental(listing.SourceZillow, "in", "1 Inside St")
+	inside.Coordinates = &listing.Coordinates{Lat: 42.35, Lng: -71.15}
+	outside := rental(listing.SourceZillow, "out", "2 Outside St")
+	outside.Coordinates = &listing.Coordinates{Lat: 42.5, Lng: -71.15}
+	unplaced := rental(listing.SourceZillow, "nowhere", "3 Nowhere St")
+	providers := map[listing.Source][]listing.Listing{
+		listing.SourceZillow: {inside, outside, unplaced},
+	}
+	svc := openService(t, Config{
+		DataDir: t.TempDir(),
+		Keys:    config.Config{ApifyToken: "apify"},
+		Clients: Clients{
+			Apify:    func(string, float64) apify.Runner { return nil },
+			Geocoder: fakeGeocoder{},
+			Provider: func(source listing.Source, _ apify.Runner) (listing.Provider, error) {
+				return fakeProvider{source: source, listings: providers[source]}, nil
+			},
+		},
+	})
+	area := geo.Polygon{Type: "Polygon", Coordinates: [][][]float64{{
+		{-71.2, 42.3}, {-71.1, 42.3}, {-71.1, 42.4}, {-71.2, 42.4}, {-71.2, 42.3},
+	}}}
+	var logs logBuffer
+	res, err := svc.Fetch(t.Context(), FetchOptions{
+		Collection: "areas",
+		Sources:    []listing.Source{listing.SourceZillow},
+		Mode:       profile.ModeRent,
+		Search:     profile.Search{Location: "Somerville, MA", Limit: 10, Areas: []geo.Polygon{area}},
+	}, logs.logger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Observed != 1 || res.Distinct != 1 || len(res.Listings) != 1 || res.Listings[0].SourceID != "in" {
+		t.Errorf("observed=%d distinct=%d listings=%+v", res.Observed, res.Distinct, res.Listings)
+	}
+	if want := `msg="filtered to search areas" stage=fetch matching=1 total=3`; !strings.Contains(logs.String(), want) {
+		t.Errorf("missing %q in\n%s", want, logs.String())
 	}
 }
 

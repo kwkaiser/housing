@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"git.kwkaiser.io/kwkaiser/housing/internal/collection"
+	"git.kwkaiser.io/kwkaiser/housing/internal/geo"
 	"git.kwkaiser.io/kwkaiser/housing/internal/listing"
 	"git.kwkaiser.io/kwkaiser/housing/internal/profile"
 )
@@ -18,6 +19,7 @@ type CollectionFields struct {
 	Location       *string             `json:"location,omitempty" jsonschema:"search area, e.g. a ZIP code or city" doc:"Search area, e.g. a ZIP code or city"`
 	RadiusMiles    *float64            `json:"radius_miles,omitempty" minimum:"0"`
 	Regions        map[string][]string `json:"regions,omitempty" jsonschema:"region ids to search per source, replacing the radius search for that source; an empty map clears them" doc:"Region ids to search per source, replacing the radius search for that source; an empty map clears them"`
+	Areas          []geo.Polygon       `json:"areas,omitempty" jsonschema:"GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them" doc:"GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them"`
 	MinPrice       *int                `json:"min_price,omitempty" jsonschema:"whole dollars" doc:"Whole dollars"`
 	MaxPrice       *int                `json:"max_price,omitempty" jsonschema:"whole dollars" doc:"Whole dollars"`
 	MinBeds        *int                `json:"min_beds,omitempty"`
@@ -75,6 +77,13 @@ func (f CollectionFields) apply(c *collection.Collection) {
 				c.Search.Regions = map[listing.Source][]string{}
 			}
 			c.Search.Regions[listing.Source(strings.TrimSpace(src))] = clean
+		}
+	}
+	if f.Areas != nil {
+		c.Search.Areas = nil
+		for _, area := range f.Areas {
+			area.CloseRings()
+			c.Search.Areas = append(c.Search.Areas, area)
 		}
 	}
 	setPtr(&c.Search.MinPrice, f.MinPrice)
