@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -39,7 +38,7 @@ func (a *App) mcpHandler() http.Handler {
 		JSONResponse:               true,
 		DisableLocalhostProtection: true,
 	})
-	return a.requireAuth(h)
+	return a.requireMCPAuth(h)
 }
 
 func (a *App) mcpServer() *mcp.Server {
@@ -88,24 +87,6 @@ func (a *App) mcpServer() *mcp.Server {
 	}, a.mcpGetJob)
 	a.addMCPMutations(srv)
 	return srv
-}
-
-func (a *App) requireAuth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, err := a.authenticate(r)
-		switch {
-		case errors.Is(err, errUnauthenticated):
-			w.Header().Set("WWW-Authenticate", `Bearer realm="housing"`)
-			http.Error(w, "an access token is required", http.StatusUnauthorized)
-		case errors.Is(err, errCrossSite):
-			http.Error(w, "cross-site request rejected", http.StatusForbidden)
-		case err != nil:
-			a.log.ErrorContext(r.Context(), "mcp auth", "err", err)
-			http.Error(w, "internal error", http.StatusInternalServerError)
-		default:
-			next.ServeHTTP(w, r)
-		}
-	})
 }
 
 type mcpNoInput struct{}

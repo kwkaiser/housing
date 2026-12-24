@@ -70,6 +70,10 @@ func (o *OIDC) Secure() bool {
 	return o.public.Scheme == "https"
 }
 
+func (o *OIDC) PublicURL() string {
+	return o.public.String()
+}
+
 func (o *OIDC) LogoutURL() string {
 	return o.endSession
 }

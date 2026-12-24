@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
 		],
 		build: { chunkSizeWarningLimit: 1200 },
 		server: {
-			proxy: { '/api': server, '/auth': server }
+			proxy: { '/api': server, '/auth': server, '/oauth': server, '/.well-known': server }
 		}
 	};
 });

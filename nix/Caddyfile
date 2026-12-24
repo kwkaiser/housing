@@ -7,7 +7,7 @@
 :{$HOUSING_WEB_LISTEN_PORT:8080} {
 	encode zstd gzip
 
-	@server path /api/* /auth/*
+	@server path /api/* /auth/* /oauth/* /.well-known/*
 	handle @server {
 		reverse_proxy {$HOUSING_API_URL:http://127.0.0.1:8081} {
 			flush_interval -1
