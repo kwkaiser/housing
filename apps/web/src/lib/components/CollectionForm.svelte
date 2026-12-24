@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Collection, Meta, ProfileItem, Schemas } from '#lib/api/client.ts';
+	import type { Collection, MapConfig, Meta, ProfileItem, Schemas } from '#lib/api/client.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import XIcon from '@lucide/svelte/icons/x';
+	import AreaSelect from './AreaSelect.svelte';
 	import Errors from './Errors.svelte';
 	import RegionSelect from './RegionSelect.svelte';
 	import { label } from '#lib/format.ts';
@@ -12,9 +13,10 @@
 	let {
 		meta,
 		profiles,
+		config,
 		collection,
 		submit
-	}: { meta: Meta; profiles: ProfileItem[]; collection?: Collection; submit: (body: Body, clear: Schemas['APIUpdateCollection']['clear']) => Promise<void> } = $props();
+	}: { meta: Meta; profiles: ProfileItem[]; config: MapConfig; collection?: Collection; submit: (body: Body, clear: Schemas['APIUpdateCollection']['clear']) => Promise<void> } = $props();
 
 	const initial = untrack(() => collection);
 	const s = initial?.search;
@@ -27,6 +29,7 @@
 	let location = $state(s?.location ?? '');
 	let radius = $state(num(s?.radius_miles));
 	let regions = $state<Record<string, string[]>>({ ...(s?.regions ?? {}) });
+	let areas = $state<Schemas['Polygon'][]>(s?.areas ? structuredClone(s.areas) : []);
 	let byRegion = $state<Record<string, boolean>>(Object.fromEntries(Object.entries(s?.regions ?? {}).map(([src, ids]) => [src, ids.length > 0])));
 	let minPrice = $state(num(s?.min_price));
 	let maxPrice = $state(num(s?.max_price));
@@ -105,6 +108,7 @@
 			location,
 			radius_miles: opt(radius) ?? 0,
 			regions: Object.fromEntries(searchedByRegion.map((src) => [src, regions[src]])),
+			areas,
 			min_price: opt(minPrice),
 			max_price: opt(maxPrice),
 			min_beds: opt(minBeds),
@@ -214,6 +218,11 @@
 			<div class="field"><label for="max-beds">Max beds</label><input id="max-beds" inputmode="numeric" bind:value={maxBeds} /></div>
 			<div class="field"><label for="max-age">Max listing age (days)</label><input id="max-age" inputmode="numeric" bind:value={maxAge} /></div>
 			<div class="field"><label for="limit">Result limit per source</label><input id="limit" inputmode="numeric" bind:value={limit} /></div>
+		</div>
+		<div class="field" class:invalid={fields.areas || fields['search.areas']}>
+			<span class="label">Search areas</span>
+			<AreaSelect {config} bind:areas />
+			{#if fields.areas || fields['search.areas']}<p class="field-error">{fields.areas || fields['search.areas']}</p>{/if}
 		</div>
 		{#each groups as group, gi (group.title)}
 			<div class="field" class:invalid={gi === 0 && fields.amenities}>

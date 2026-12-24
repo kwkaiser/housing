@@ -349,6 +349,13 @@
             },
             "type": "array"
           },
+          "areas": {
+            "description": "GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them",
+            "items": {
+              "$ref": "#/components/schemas/Polygon"
+            },
+            "type": "array"
+          },
           "id": {
             "description": "Lowercase letters, digits and dashes",
             "type": "string"
@@ -1857,6 +1864,13 @@
             },
             "type": "array"
           },
+          "areas": {
+            "description": "GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them",
+            "items": {
+              "$ref": "#/components/schemas/Polygon"
+            },
+            "type": "array"
+          },
           "clear": {
             "description": "Price and bed bounds to remove",
             "items": {
@@ -2265,6 +2279,37 @@
         ],
         "type": "object"
       },
+      "Polygon": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "description": "One or more closed linear rings of [longitude, latitude] pairs; the first ring is the outer boundary",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": {
+            "description": "GeoJSON geometry type, always Polygon",
+            "enum": [
+              "Polygon"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object"
+      },
       "Profile": {
         "additionalProperties": false,
         "properties": {
@@ -2414,6 +2459,12 @@
           "amenities": {
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/Polygon"
             },
             "type": "array"
           },

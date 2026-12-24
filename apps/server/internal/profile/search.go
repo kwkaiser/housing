@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"git.kwkaiser.io/kwkaiser/housing/internal/geo"
 	"git.kwkaiser.io/kwkaiser/housing/internal/listing"
 )
 
@@ -35,6 +36,7 @@ type Search struct {
 	Location    string                      `json:"location,omitempty"`
 	RadiusMiles float64                     `json:"radius_miles,omitempty"`
 	Regions     map[listing.Source][]string `json:"regions,omitempty"`
+	Areas       []geo.Polygon               `json:"areas,omitempty"`
 	MinPrice    *int                        `json:"min_price,omitempty"`
 	MaxPrice    *int                        `json:"max_price,omitempty"`
 	MinBeds     *int                        `json:"min_beds,omitempty"`
@@ -56,6 +58,11 @@ func (s Search) Validate() error {
 	}
 	if s.RadiusMiles < 0 {
 		field("radius_miles", "radius must not be negative")
+	}
+	for i, area := range s.Areas {
+		if err := area.Validate(); err != nil {
+			field("areas", "area %d: %v", i+1, err)
+		}
 	}
 	for _, n := range []struct {
 		name, label string
@@ -82,6 +89,10 @@ func (s Search) Validate() error {
 
 func (s Search) UsesRegions(src listing.Source) bool {
 	return len(s.Regions[src]) > 0
+}
+
+func (s Search) Contains(c listing.Coordinates) bool {
+	return len(s.Areas) == 0 || geo.ContainsAny(s.Areas, c)
 }
 
 func (s Search) Query(m Mode) listing.Query {

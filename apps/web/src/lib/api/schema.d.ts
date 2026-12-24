@@ -705,6 +705,8 @@ export interface components {
         APICreateCollection: {
             /** @description Required amenities; furnished and short_term apply to rent mode only; an empty list clears them */
             amenities?: string[];
+            /** @description GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them */
+            areas?: components["schemas"]["Polygon"][];
             /** @description Lowercase letters, digits and dashes */
             id: string;
             /**
@@ -1220,6 +1222,8 @@ export interface components {
         APIUpdateCollection: {
             /** @description Required amenities; furnished and short_term apply to rent mode only; an empty list clears them */
             amenities?: string[];
+            /** @description GeoJSON polygons to keep listings within, in addition to the location search; listings outside every area are excluded; an empty list clears them */
+            areas?: components["schemas"]["Polygon"][];
             /** @description Price and bed bounds to remove */
             clear?: ("min_price" | "max_price" | "min_beds" | "max_beds")[];
             /**
@@ -1390,6 +1394,15 @@ export interface components {
             cents: number;
             currency: string;
         };
+        Polygon: {
+            /** @description One or more closed linear rings of [longitude, latitude] pairs; the first ring is the outer boundary */
+            coordinates: number[][][];
+            /**
+             * @description GeoJSON geometry type, always Polygon
+             * @enum {string}
+             */
+            type: "Polygon";
+        };
         Profile: {
             avoid?: components["schemas"]["Criterion"][];
             drafted?: components["schemas"]["Drafted"];
@@ -1428,6 +1441,7 @@ export interface components {
         };
         Search: {
             amenities?: string[];
+            areas?: components["schemas"]["Polygon"][];
             /** Format: int64 */
             limit?: number;
             location?: string;

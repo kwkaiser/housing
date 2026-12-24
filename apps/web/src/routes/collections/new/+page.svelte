@@ -15,6 +15,7 @@
 <CollectionForm
 	meta={data.meta}
 	profiles={data.profiles}
+	config={data.config}
 	submit={async (body) => {
 		await call(api().POST('/api/v1/collections', { body }));
 		goto('/collections');
