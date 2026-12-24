@@ -3741,6 +3741,49 @@
         ]
       }
     },
+    "/api/v1/map/zip/{code}": {
+      "get": {
+        "operationId": "getMapZipCenter",
+        "parameters": [
+          {
+            "description": "Five-digit US ZIP code",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Five-digit US ZIP code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APILocation"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get the center of a US ZIP code",
+        "tags": [
+          "map"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getMe",

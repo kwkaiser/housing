@@ -165,6 +165,18 @@ func searchArea(c collection.Collection) *APIBounds {
 	return &APIBounds{South: b.South, West: b.West, North: b.North, East: b.East}
 }
 
+type zipCenterInput struct {
+	Code string `path:"code" doc:"Five-digit US ZIP code"`
+}
+
+func (a *App) apiZipCenter(_ context.Context, in *zipCenterInput) (*struct{ Body APILocation }, error) {
+	center, ok := geo.ZipCentroid(strings.TrimSpace(in.Code))
+	if !ok {
+		return nil, huma.Error404NotFound("no such ZIP code")
+	}
+	return &struct{ Body APILocation }{APILocation{Lat: center.Lat, Lng: center.Lng}}, nil
+}
+
 type APIMapConfig struct {
 	Positron *APITileLayer `json:"positron,omitempty" doc:"A cached CARTO Positron base layer, when the server has a CARTO key"`
 	Terrain  *APIDEMLayer  `json:"terrain,omitempty" doc:"A cached elevation layer for hillshading"`

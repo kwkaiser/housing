@@ -563,6 +563,18 @@ func TestSearchArea(t *testing.T) {
 	}
 }
 
+func TestAPIMapZipCenter(t *testing.T) {
+	_, h, key := apiApp(t)
+
+	center := apiGet[APILocation](t, h, key, "/api/v1/map/zip/11211")
+	if center.Lat < 40.71 || center.Lat > 40.72 || center.Lng < -73.95 || center.Lng > -73.94 {
+		t.Errorf("11211 center = %+v", center)
+	}
+	if res, _ := apiDo(t, h, http.MethodGet, "/api/v1/map/zip/00000", key); res.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown zip = %d", res.StatusCode)
+	}
+}
+
 func TestAPICollectionDays(t *testing.T) {
 	_, h, key := apiApp(t)
 	got := apiGet[[]APIDay](t, h, key, apiV1+"/collections/somerville/days")
