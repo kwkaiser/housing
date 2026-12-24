@@ -173,6 +173,7 @@ func (a *App) newAPI() (*http.ServeMux, huma.API) {
 	huma.Get(api, apiV1+"/places/search", a.apiSearchPlaces, op("searchPlaces", "Look up addresses and places to save", "places"))
 	huma.Get(api, apiV1+"/map/pins", a.apiMapPins, op("listMapPins", "List map pins for every collection's listings over a range of runs", "map"))
 	huma.Get(api, apiV1+"/map/config", a.apiMapConfig, op("getMapConfig", "Get the tile layers and overlays the server can serve", "map"))
+	huma.Get(api, apiV1+"/map/zip/{code}", a.apiZipCenter, op("getMapZipCenter", "Get the center of a US ZIP code", "map"))
 	huma.Get(api, apiV1+"/tiles/positron/{z}/{x}/{file}", a.apiPositronTile, op("getPositronTile", "Get a cached CARTO Positron base map tile", "map"))
 	huma.Get(api, apiV1+"/tiles/cyclosm/{z}/{x}/{file}", a.apiCyclOSMTile, op("getCyclOSMTile", "Get a cached CyclOSM Lite bike infrastructure tile", "map"))
 	huma.Get(api, apiV1+"/tiles/noise/{z}/{x}/{file}", a.apiNoiseTile, op("getNoiseTile", "Get a cached BTS transportation noise tile", "map"))

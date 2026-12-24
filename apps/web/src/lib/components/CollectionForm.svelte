@@ -221,7 +221,7 @@
 		</div>
 		<div class="field" class:invalid={fields.areas || fields['search.areas']}>
 			<span class="label">Search areas</span>
-			<AreaSelect {config} bind:areas />
+			<AreaSelect {config} {location} bind:areas />
 			{#if fields.areas || fields['search.areas']}<p class="field-error">{fields.areas || fields['search.areas']}</p>{/if}
 		</div>
 		{#each groups as group, gi (group.title)}

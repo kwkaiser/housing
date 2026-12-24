@@ -2,24 +2,28 @@
 	import { onMount, untrack } from 'svelte';
 	import type { GeoJSONSource } from 'maplibre-gl';
 	import XIcon from '@lucide/svelte/icons/x';
-	import type { MapConfig, Schemas } from '#lib/api/client.ts';
+	import { api, call, type MapConfig, type Schemas } from '#lib/api/client.ts';
 	import type { HousingMap } from '#lib/map/create.ts';
 	import LayerPanel from './LayerPanel.svelte';
 
 	type GeoPolygon = Schemas['Polygon'];
 	type Sample = { screen: [number, number]; lnglat: [number, number] };
 
-	let { config, areas = $bindable() }: { config: MapConfig; areas: GeoPolygon[] } = $props();
+	let { config, areas = $bindable(), location = '' }: { config: MapConfig; areas: GeoPolygon[]; location?: string } = $props();
 
 	const empty = { type: 'FeatureCollection' as const, features: [] };
 	let el: HTMLDivElement;
 	let hm = $state.raw<HousingMap>();
 	let ready = $state(false);
 	let drawing = $state(false);
+	let fullscreen = $state(false);
 	let lib: typeof import('#lib/map/create.ts');
 	let samples: Sample[] = [];
 	let pointer: number | undefined;
 	let cleanupDrawing: (() => void) | undefined;
+	let lastZip = '';
+	let centerRequest = 0;
+	let zip = $derived(location.match(/\b(\d{5})(?:-\d{4})?\b/)?.[1] ?? '');
 
 	function renderAreas(list: GeoPolygon[] = areas) {
 		const source = hm?.map.getSource<GeoJSONSource>('search-areas');
@@ -207,6 +211,20 @@
 		areas = areas.filter((_, j) => j !== i);
 	}
 
+	async function centerOnZip(code: string) {
+		const request = ++centerRequest;
+		try {
+			const at = await call(api().GET('/api/v1/map/zip/{code}', { params: { path: { code } } }));
+			if (request !== centerRequest || drawing) return;
+			hm?.map.jumpTo({ center: [at.lng, at.lat], zoom: 13 });
+		} catch {}
+	}
+
+	function toggleFullscreen() {
+		fullscreen = !fullscreen;
+		requestAnimationFrame(() => requestAnimationFrame(() => hm?.map.resize()));
+	}
+
 	function mount(createMap: typeof import('#lib/map/create.ts').createMap, loadLib: typeof import('#lib/map/create.ts')) {
 		lib = loadLib;
 		hm = createMap(el, config, { zoom: 4 });
@@ -241,7 +259,10 @@
 			});
 			renderAreas();
 			ready = true;
+			const code = untrack(() => zip);
+			lastZip = code;
 			if (untrack(() => areas.length)) fitAreas();
+			else if (code) void centerOnZip(code);
 		});
 	}
 
@@ -262,15 +283,40 @@
 		const list = areas;
 		if (hm) renderAreas(list);
 	});
+
+	$effect(() => {
+		const code = zip;
+		if (!ready || code === lastZip) return;
+		lastZip = code;
+		if (!code) {
+			centerRequest++;
+			return;
+		}
+		void centerOnZip(code);
+	});
+
+	$effect(() => {
+		if (!fullscreen) return;
+		const onkeydown = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape') return;
+			e.preventDefault();
+			toggleFullscreen();
+		};
+		window.addEventListener('keydown', onkeydown);
+		return () => window.removeEventListener('keydown', onkeydown);
+	});
 </script>
 
-<div class="area-select">
+<div class="area-select" class:area-fullscreen={fullscreen}>
 	<div class="map-frame">
 		<div class="map" bind:this={el}></div>
 		{#if hm}<div class="layers"><LayerPanel map={hm} {config} /></div>{/if}
 		<div class="controls">
 			<button type="button" class:primary={drawing} disabled={!ready} aria-pressed={drawing} onclick={() => setDrawing(!drawing)}>
 				{drawing ? 'Stop drawing' : 'Draw area'}
+			</button>
+			<button type="button" disabled={!ready} aria-pressed={fullscreen} onclick={toggleFullscreen}>
+				{fullscreen ? 'Exit full screen' : 'Full screen'}
 			</button>
 			{#if areas.length}
 				<button type="button" onclick={() => (areas = [])}>Clear all</button>
@@ -300,6 +346,24 @@
 	.map-frame {
 		height: 22rem;
 		max-height: 60vh;
+	}
+
+	.area-fullscreen .map-frame {
+		position: fixed;
+		inset: 0;
+		z-index: 1000;
+		height: 100dvh;
+		max-height: none;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.area-fullscreen .controls {
+		bottom: calc(0.6rem + var(--safe-bottom));
+	}
+
+	:global(body:has(.area-fullscreen)) {
+		overflow: hidden;
 	}
 
 	.layers {
