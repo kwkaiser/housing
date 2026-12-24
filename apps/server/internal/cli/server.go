@@ -35,7 +35,8 @@ func newServerCmd(dataDir *string) *cobra.Command {
 			"OpenAPI spec at /api/openapi.json. The UI is the separate housing-web app.\n\n" +
 			"Browsers sign in through the OIDC provider at /auth/login, configured with " + config.EnvOIDCIssuer + ",\n" +
 			config.EnvOIDCClientID + ", " + config.EnvOIDCClientSecret + " and " + config.EnvPublicURL + ".\n" +
-			"API clients send an access token from that provider as a bearer token.\n" +
+			"API clients send an access token from that provider as a bearer token. MCP clients use the OAuth 2.1\n" +
+			"authorization server under /oauth; its metadata is served under /.well-known.\n" +
 			"--no-auth serves everything without signing in, for local development.\n\n" +
 			"The server also runs queued jobs one at a time and enqueues a run of each collection with a\n" +
 			"--schedule once a day after its scheduled time, and a daily prune of stored photos and collages for\n" +

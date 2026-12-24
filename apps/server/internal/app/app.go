@@ -89,6 +89,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET "+auth.CallbackPath, a.callback)
 	mux.HandleFunc("POST /auth/handoff", a.handoff)
 	mux.HandleFunc("POST /auth/logout", a.logout)
+	mux.HandleFunc("GET "+oauthProtectedResourcePath, a.oauthProtectedResource)
+	mux.HandleFunc("OPTIONS "+oauthProtectedResourcePath, a.oauthProtectedResource)
+	mux.HandleFunc("GET "+oauthProtectedResourcePath+"/api/mcp", a.oauthProtectedResource)
+	mux.HandleFunc("OPTIONS "+oauthProtectedResourcePath+"/api/mcp", a.oauthProtectedResource)
+	mux.HandleFunc("GET "+oauthAuthorizationServerPath, a.oauthAuthorizationServer)
+	mux.HandleFunc("OPTIONS "+oauthAuthorizationServerPath, a.oauthAuthorizationServer)
+	mux.HandleFunc("POST "+oauthRegisterPath, a.oauthRegister)
+	mux.HandleFunc("GET "+oauthAuthorizePath, a.oauthAuthorize)
+	mux.HandleFunc("POST "+oauthAuthorizePath, a.oauthAuthorize)
+	mux.HandleFunc("POST "+oauthTokenPath, a.oauthToken)
+	mux.HandleFunc("POST "+oauthRevokePath, a.oauthRevoke)
 	mux.HandleFunc("/", a.notFound)
 	return mux
 }

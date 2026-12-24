@@ -58,10 +58,22 @@ func callTool[T any](t *testing.T, cs *mcp.ClientSession, name string, args map[
 	return out, res
 }
 
+func mcpToken(t *testing.T, a *App) string {
+	t.Helper()
+	access, _, err := a.svc.IssueOAuthTokens(t.Context(), store.OAuthCode{
+		ClientID: "test", Subject: "sub", Name: "Karl", Email: "karl@example.com", Scope: oauthScope, Resource: a.oauthResource(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return access
+}
+
 func TestMCP(t *testing.T) {
-	a, h, key := apiApp(t)
+	a, h, _ := apiApp(t)
 	srv := httptest.NewServer(h)
 	defer srv.Close()
+	key := mcpToken(t, a)
 
 	if _, err := mcpSession(t, srv, "wrong"); err == nil {
 		t.Fatal("connecting with a bad key should fail")
@@ -71,7 +83,7 @@ func TestMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if res.StatusCode != http.StatusUnauthorized || res.Header.Get("WWW-Authenticate") == "" {
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
 		t.Errorf("no key = %d %v", res.StatusCode, res.Header)
 	}
 
@@ -181,10 +193,10 @@ func toolError(t *testing.T, cs *mcp.ClientSession, name string, args map[string
 }
 
 func TestMCPMutations(t *testing.T) {
-	a, h, key := apiApp(t)
+	a, h, _ := apiApp(t)
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	cs, err := mcpSession(t, srv, key)
+	cs, err := mcpSession(t, srv, mcpToken(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
