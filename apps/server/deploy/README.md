@@ -64,10 +64,17 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/collectio
 
 It lists collections, a collection's ranked listings for a day, listing detail with per-criterion grades, profiles, jobs and collage images, and can queue collection runs. The OpenAPI 3.1 spec is at `/api/openapi.json` (or `.yaml`), with a 3.0 copy at `/api/openapi-3.0.json` for client generators that do not support 3.1 yet, and browsable docs at `/api/docs`. The spec and docs need no token.
 
-The MCP server at `/api/mcp` (streamable HTTP) gives agents tools to list collections and ranked listings, read a listing with its grades and photo collages, read profiles, and queue and check runs. It uses OAuth 2.1 with its own authorization server and public clients, so it works with MCP clients that do not have a pre-created token. Add just the URL:
+The MCP server at `/api/mcp` (streamable HTTP) gives agents tools to list collections and ranked listings, read a listing with its grades and photo collages, read profiles, and queue and check runs. It uses OAuth 2.1 with its own authorization server and public clients, so it works with MCP clients that do not have a pre-created token. Add just the URL to your MCP client, for example in `.mcp.json`:
 
-```sh
-claude mcp add --transport http housing https://housing.example.com/api/mcp
+```json
+{
+  "mcpServers": {
+    "housing": {
+      "type": "http",
+      "url": "https://housing.example.com/api/mcp"
+    }
+  }
+}
 ```
 
 On first connect, the client discovers the server's OAuth metadata, registers itself, opens the browser, signs in through the same OIDC provider, and asks you to approve access. Access is limited to the MCP endpoint and no new environment variables are needed; `HOUSING_PUBLIC_URL` is used for the advertised endpoints and resource URL.
