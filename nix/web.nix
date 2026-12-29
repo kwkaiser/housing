@@ -27,7 +27,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     inherit (finalAttrs) version src;
     pname = "housing-web-${depsKey}";
     fetcherVersion = 4;
-    hash = "sha256-uzA//+JpWgXDF+SYYRuGMV+PRIQcY/St08L+5BxpYJg=";
+    hash = "sha256-/M7c3OUOtffD7/nHTPZjNdyNtryUpPrFw9kqAN5qcEc=";
     postInstall = ''
       rm -rf "$storePath"/v11/links
     '';
