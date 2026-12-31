@@ -1,5 +1,5 @@
-github.com/OpenRouterTeam/go-sdk v0.9.270 h1:E3BqmfKjP2S0l2rFgpHXFr2JXfwI1vcxfYAJVOHJnOM=
-github.com/OpenRouterTeam/go-sdk v0.9.270/go.mod h1:4a0ze9dCIvO81DQGO5ZmCZsHLCmglMwwp8pZfKkEicE=
+github.com/OpenRouterTeam/go-sdk v0.9.273 h1:e4n/U0Gg/FX7ids0XfNsq6squ2ZN3y3B0/CPzj5mFfE=
+github.com/OpenRouterTeam/go-sdk v0.9.273/go.mod h1:4a0ze9dCIvO81DQGO5ZmCZsHLCmglMwwp8pZfKkEicE=
 github.com/XSAM/otelsql v0.44.0 h1:KxCiv26Fh4okTPlgROE2BWk+lgi20pdgMGxuSwgbRls=
 github.com/XSAM/otelsql v0.44.0/go.mod h1:FySZIr4R4WWMqvIjf2Iah7C0LAlpKvs9XRkaX7rE608=
 github.com/bahlo/generic-list-go v0.2.0 h1:5sz/EEAK+ls5wF+NeqDpk5+iNdMDXrh3z3nPnH1Wvgk=
