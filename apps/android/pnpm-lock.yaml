@@ -12,8 +12,8 @@ importers:
         specifier: 8.6.2
         version: 8.6.2(@capacitor/core@8.6.2)
       '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.6.2)
+        specifier: 8.1.3
+        version: 8.1.3(@capacitor/core@8.6.2)
       '@capacitor/browser':
         specifier: 8.0.6
         version: 8.0.6(@capacitor/core@8.6.2)
@@ -35,8 +35,8 @@ packages:
     peerDependencies:
       '@capacitor/core': ^8.6.0
 
-  '@capacitor/app@8.1.2':
-    resolution: {integrity: sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==}
+  '@capacitor/app@8.1.3':
+    resolution: {integrity: sha512-l7s3dQeu2ot0c5elG8x9XROWt7fZbi7QumvrZTnh38h/4mdy3ZweLbi9V7gwH8EgkpzFd6iWrwXW5pFUrS+r1Q==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
@@ -427,7 +427,7 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.6.2
 
-  '@capacitor/app@8.1.2(@capacitor/core@8.6.2)':
+  '@capacitor/app@8.1.3(@capacitor/core@8.6.2)':
     dependencies:
       '@capacitor/core': 8.6.2
 
